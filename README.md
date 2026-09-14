@@ -1,5 +1,10 @@
 # @gainsnetwork/api
 
+> **Where this lives.** The source of truth is `packages/api-sdk` in `GainsNetwork-org/gains-monorepo`,
+> next to the service it talks to, so every release ships in step with the API. `GainsNetwork-org/gains-api-sdk`
+> is a read-only mirror pushed on every merge to `main`: a place to install from and to file issues
+> against, not a place to open pull requests.
+
 TypeScript client for the Gains Network trading API. Types are generated from the API's OpenAPI
 contract; on top sits a small ergonomic layer: EIP-712 request signing with an agent key,
 `orders.create(...)` returning an order you can `waitForFill()`, cursor helpers, and a WebSocket
