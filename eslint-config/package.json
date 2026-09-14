@@ -1,0 +1,19 @@
+{
+  "name": "@gains/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared ESLint 9 flat config (strict type-checked) for Gains TypeScript services.",
+  "main": "index.mjs",
+  "files": ["index.mjs"],
+  "license": "UNLICENSED",
+  "dependencies": {
+    "typescript-eslint": "8.56.0",
+    "eslint-plugin-jsdoc": "63.0.13",
+    "eslint-plugin-tsdoc": "0.5.2"
+  },
+  "peerDependencies": {
+    "eslint": ">=9.0.0",
+    "typescript": ">=5.4.0"
+  }
+}

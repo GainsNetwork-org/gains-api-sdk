@@ -1,7 +1,7 @@
-import gains from "./eslint.shared.mjs";
+import gains from "@gains/eslint-config";
 
 export default [
-  { ignores: ["src/generated/**", "dist/**"] },
+  { ignores: ["src/generated/**", "dist/**", "eslint-config/**"] },
   ...gains,
   {
     languageOptions: {
