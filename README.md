@@ -1,4 +1,4 @@
-# @gainsnetwork/api
+# @gainstrade/api
 
 > **Where this lives.** The source of truth is `packages/api-sdk` in `GainsNetwork-org/gains-monorepo`,
 > next to the service it talks to, so every release ships in step with the API. `GainsNetwork-org/gains-api-sdk`
@@ -13,7 +13,7 @@ client that survives reconnects.
 ## Install
 
 ```
-npm install @gainsnetwork/api viem
+npm install @gainstrade/api viem
 ```
 
 Node 20 or newer. On Node 20 pass a WebSocket implementation (`ws`) to `client.websocket()`.
@@ -24,7 +24,7 @@ The agent signs API requests **and** broadcasts the transactions the API prepare
 wallet client and a little native currency for gas. Nothing is sponsored on this path.
 
 ```ts
-import { GainsClient, viemSender } from "@gainsnetwork/api";
+import { GainsClient, viemSender } from "@gainstrade/api";
 import { createWalletClient, defineChain, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
