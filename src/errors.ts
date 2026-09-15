@@ -45,7 +45,13 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
  * API error envelope (or a client-side code for transport failures), `status` the HTTP status.
  */
 export class GainsApiError extends Error {
-  readonly code: ErrorCode | "NETWORK_ERROR" | "TIMEOUT" | "UNEXPECTED_RESPONSE" | "NO_SENDER";
+  readonly code:
+    | ErrorCode
+    | "NETWORK_ERROR"
+    | "TIMEOUT"
+    | "UNEXPECTED_RESPONSE"
+    | "NO_SENDER"
+    | "SIGNING_CHAIN_MISMATCH";
   readonly status: number;
   readonly details: Readonly<Record<string, unknown>> | undefined;
   readonly requestId: string | undefined;

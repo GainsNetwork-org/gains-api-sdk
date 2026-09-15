@@ -55,11 +55,6 @@ export interface GainsClientOptions {
   readonly chain: ChainSlug;
   /** Base URL of the API. Defaults to mainnet, or testnet for `arbitrum-sepolia`. */
   readonly baseUrl?: string;
-  /**
-   * EIP-712 signing domain (chain id + Diamond). Defaults to the public deployment in `CHAINS`
-   * when `baseUrl` is not set; otherwise it is read once from `GET /v1/{chain}`, so a client
-   * pointed at a staging or preview deployment signs for that deployment's Diamond.
-   */
   readonly signingChain?: SigningChain;
   /** Agent key used to sign private requests. Omit for public market data only. */
   readonly agent?: TypedDataSigner;
@@ -100,11 +95,6 @@ function malformedTransactionRequest(reason: string): GainsApiError {
   });
 }
 
-/**
- * The API promises `to` and `data` as hex strings and `chainId` as an integer; the generated
- * schema only says "string". Checking here is what lets `to` and `data` carry the `0x` template
- * type a wallet client wants, so the transaction goes to `sendTransaction` without a cast.
- */
 export function parseTransactionRequest(raw: unknown): TransactionRequest {
   if (raw === null) return null;
   if (!isRecord(raw)) throw malformedTransactionRequest("not an object");
@@ -131,17 +121,19 @@ export class GainsClient {
   readonly positions: PositionsApi;
   readonly agents: AgentsApi;
   private readonly transport: Transport;
+  private readonly pinnedChain: SigningChain;
+  private readonly checkDeploymentChain: boolean;
   private signingChainPromise: Promise<SigningChain> | undefined;
 
   constructor(options: GainsClientOptions) {
     this.chain = options.chain;
     this.baseUrl =
       options.baseUrl ?? (options.chain === "arbitrum-sepolia" ? TESTNET_URL : MAINNET_URL);
-    // Keep the pinned domain for a chain we know, whatever base URL is in use. Reading it from
-    // the endpoint let that endpoint choose which chain id and Diamond the client signs against,
-    // so a signature made for one deployment stayed valid on another.
-    const known = options.signingChain ?? CHAINS[options.chain];
-    this.signingChainPromise = Promise.resolve(known);
+    this.pinnedChain = options.signingChain ?? CHAINS[options.chain];
+    this.checkDeploymentChain = options.baseUrl !== undefined && options.signingChain === undefined;
+    this.signingChainPromise = this.checkDeploymentChain
+      ? undefined
+      : Promise.resolve(this.pinnedChain);
     const resolveChain = (): Promise<SigningChain> => this.signingChain();
     const signer =
       options.signer ??
@@ -165,10 +157,28 @@ export class GainsClient {
     this.agents = new AgentsApi(this.transport, resolveChain);
   }
 
-  /** The EIP-712 signing domain of this deployment, read once from `GET /v1/{chain}` when not known. */
   signingChain(): Promise<SigningChain> {
-    this.signingChainPromise ??= this.fetchSigningChain();
+    this.signingChainPromise ??= this.verifyDeploymentChain();
     return this.signingChainPromise;
+  }
+
+  private async verifyDeploymentChain(): Promise<SigningChain> {
+    const deployed = await this.fetchSigningChain();
+    const pinned = this.pinnedChain;
+    if (
+      deployed.chainId !== pinned.chainId ||
+      deployed.diamond.toLowerCase() !== pinned.diamond.toLowerCase()
+    ) {
+      throw new GainsApiError({
+        code: "SIGNING_CHAIN_MISMATCH",
+        status: 0,
+        message:
+          `${this.baseUrl} serves chain ${String(deployed.chainId)} with Diamond ${deployed.diamond}, ` +
+          `but this client is pinned to chain ${String(pinned.chainId)} with Diamond ${pinned.diamond}. ` +
+          `Pass signingChain: { chainId: ${String(deployed.chainId)}, diamond: "${deployed.diamond}" } to sign for that deployment.`,
+      });
+    }
+    return pinned;
   }
 
   private async fetchSigningChain(): Promise<SigningChain> {
