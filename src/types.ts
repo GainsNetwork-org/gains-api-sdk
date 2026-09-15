@@ -16,7 +16,11 @@ export type Position = Schemas["Position"];
 export type Account = Schemas["Account"];
 export type Agent = Schemas["Agent"];
 export type AgentScope = Schemas["AgentScope"];
-export type TransactionRequest = Schemas["TransactionRequest"];
+export type TransactionRequest = {
+  readonly to: Address;
+  readonly data: Hex;
+  readonly chainId: number;
+} | null;
 export type PreparedTransaction = NonNullable<Schemas["PreparedTransaction"]>;
 export type PreparedOrder = Schemas["PreparedOrder"];
 export type PreparedPosition = Schemas["PreparedPosition"];

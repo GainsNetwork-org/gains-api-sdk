@@ -1,6 +1,6 @@
 {
   "name": "@gainstrade/api",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TypeScript client for the Gains Network trading API: typed REST calls generated from the OpenAPI contract, EIP-712 request signing, order tracking and a WebSocket client.",
   "license": "MIT",
   "type": "module",

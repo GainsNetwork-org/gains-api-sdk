@@ -141,6 +141,7 @@ export class GainsWebSocket {
   private readonly subscriptions = new Map<string, Subscription>();
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly anyListeners = new Set<Listener>();
+  private readonly pendingSnapshots = new Map<string, ChannelMessage>();
   private readonly pendingAcks = new Map<
     string,
     { resolve: () => void; reject: (error: Error) => void }
@@ -243,6 +244,11 @@ export class GainsWebSocket {
     };
     set.add(wrapped);
     this.listeners.set(channel, set);
+    const pending = this.pendingSnapshots.get(channel);
+    if (pending !== undefined) {
+      this.pendingSnapshots.delete(channel);
+      wrapped(pending);
+    }
     return () => set.delete(wrapped);
   }
 
@@ -342,7 +348,11 @@ export class GainsWebSocket {
     }
     const message = channelMessageOf(json);
     if (message === undefined) return;
-    for (const listener of this.listeners.get(message.channel) ?? []) listener(message);
+    const listeners = this.listeners.get(message.channel);
+    if ((listeners === undefined || listeners.size === 0) && message.snapshot) {
+      this.pendingSnapshots.set(message.channel, message);
+    }
+    for (const listener of listeners ?? []) listener(message);
     for (const listener of this.anyListeners) listener(message);
   }
 

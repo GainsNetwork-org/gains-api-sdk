@@ -88,6 +88,36 @@ function symbolPath(market: string | MarketSymbolLike): string {
   return encodeURIComponent(symbol);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function malformedTransactionRequest(reason: string): GainsApiError {
+  return new GainsApiError({
+    code: "INTERNAL",
+    status: 0,
+    message: `the API returned a malformed transaction request: ${reason}`,
+  });
+}
+
+/**
+ * The API promises `to` and `data` as hex strings and `chainId` as an integer; the generated
+ * schema only says "string". Checking here is what lets `to` and `data` carry the `0x` template
+ * type a wallet client wants, so the transaction goes to `sendTransaction` without a cast.
+ */
+export function parseTransactionRequest(raw: unknown): TransactionRequest {
+  if (raw === null) return null;
+  if (!isRecord(raw)) throw malformedTransactionRequest("not an object");
+  const { to, data, chainId } = raw;
+  if (typeof to !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(to))
+    throw malformedTransactionRequest(`bad address ${String(to)}`);
+  if (typeof data !== "string" || !/^0x[0-9a-fA-F]*$/.test(data))
+    throw malformedTransactionRequest("bad calldata");
+  if (typeof chainId !== "number" || !Number.isInteger(chainId))
+    throw malformedTransactionRequest(`bad chainId ${String(chainId)}`);
+  return { to: `0x${to.slice(2)}`, data: `0x${data.slice(2)}`, chainId };
+}
+
 /**
  * Entry point of the SDK. One client per chain. Public market data needs no credentials; private
  * reads accept an API key or an agent signer; writes need an agent signer.
@@ -584,7 +614,7 @@ export class AgentsApi {
         timestamp,
       }),
     );
-    return this.transport.request<{ agent: Agent; delegationTx: TransactionRequest }>({
+    const response = await this.transport.request<{ agent: Agent; delegationTx: unknown }>({
       operationId: "createAgent",
       method: "POST",
       path: this.transport.chainPath("/agents"),
@@ -599,19 +629,21 @@ export class AgentsApi {
       auth: "public",
       ...(options === undefined ? {} : { options }),
     });
+    return { agent: response.agent, delegationTx: parseTransactionRequest(response.delegationTx) };
   }
 
-  get(
+  async get(
     agent: Address,
     options?: RequestOptions,
   ): Promise<{ agent: Agent; delegationTx: TransactionRequest }> {
-    return this.transport.request<{ agent: Agent; delegationTx: TransactionRequest }>({
+    const response = await this.transport.request<{ agent: Agent; delegationTx: unknown }>({
       operationId: "getAgent",
       method: "GET",
       path: this.transport.chainPath(`/agents/${agent}`),
       auth: "public",
       ...(options === undefined ? {} : { options }),
     });
+    return { agent: response.agent, delegationTx: parseTransactionRequest(response.delegationTx) };
   }
 
   /** Revokes an agent in the API and returns the `removeTradingDelegate` transaction for the master wallet. */
@@ -624,7 +656,7 @@ export class AgentsApi {
     const signature = await master.signTypedData(
       agentRevocationTypedData(await this.chain(), agent, timestamp),
     );
-    return this.transport.request<{ revocationTx: TransactionRequest }>({
+    const response = await this.transport.request<{ revocationTx: unknown }>({
       operationId: "revokeAgent",
       method: "DELETE",
       path: this.transport.chainPath(`/agents/${agent}`),
@@ -632,6 +664,7 @@ export class AgentsApi {
       auth: "public",
       ...(options === undefined ? {} : { options }),
     });
+    return { revocationTx: parseTransactionRequest(response.revocationTx) };
   }
 
   /** Issues a read-only API key for the master wallet's account. The key is returned once. */

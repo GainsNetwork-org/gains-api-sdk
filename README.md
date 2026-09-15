@@ -65,15 +65,21 @@ const filled = await order.waitForFill({ timeoutMs: 90_000 });
 console.log(filled.fill?.price, filled.fill?.positionId);
 ```
 
-The agent key never leaves your process. It must be authorised once by the trader's wallet:
+The agent key never leaves your process. It must be authorised once by the trader's wallet (the
+master account signs the registration off-chain, then sends one `setTradingDelegate` transaction;
+`delegationTx` is `null` when the trader registers itself as its own agent):
 
 ```ts
-const { delegationTx } = await client.agents.authorize(masterWallet, {
+const master = privateKeyToAccount(process.env.MASTER_KEY as `0x${string}`);
+const { delegationTx } = await client.agents.authorize(master, {
   agent: agent.address,
   name: "my-bot",
   scope: { markets: "all", maxLeverage: "20", dailySpendCapUsd: "5000", expiresAt: null, permissions: "trade" },
 });
-await masterWallet.sendTransaction({ to: delegationTx.to, data: delegationTx.data, chainId: delegationTx.chainId });
+if (delegationTx !== null) {
+  const masterWallet = createWalletClient({ account: master, chain: wallet.chain, transport: http(process.env.RPC_URL!) });
+  await masterWallet.sendTransaction({ to: delegationTx.to, data: delegationTx.data });
+}
 ```
 
 ## Streaming
